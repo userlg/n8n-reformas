@@ -1,6 +1,6 @@
-"""Flujo 02: genera facturas ficticias en PDF, las envía y comprueba el resultado.
+"""Flow 02: builds fictitious PDF invoices, sends them and checks the result.
 
-Requiere PyMuPDF y la credencial de Gemini conectada en n8n.
+Needs PyMuPDF and the Gemini credential connected in n8n.
 """
 import base64
 import json
@@ -30,7 +30,7 @@ def build_invoice(number, total_error=0.0, charged_vat=None):
 
 
 def as_scanned(pdf):
-    """Convierte el PDF en una imagen, sin texto seleccionable."""
+    """Turns the PDF into an image, with no selectable text."""
     pix = fitz.open("pdf", pdf)[0].get_pixmap(dpi=110)
     doc = fitz.open()
     page = doc.new_page()

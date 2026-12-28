@@ -1,4 +1,4 @@
-# Flujo 01: 5 solicitudes ficticias. Requiere la clave de Gemini conectada en n8n.
+# Flow 01: 5 fictitious requests. Needs the Gemini key connected in n8n.
 $url = 'http://127.0.0.1:5678/webhook/renovation'
 $base = [guid]::NewGuid().ToString('N').Substring(0,8)
 $cases = @(

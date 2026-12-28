@@ -1,7 +1,7 @@
-"""Flujo 03: apaga el destino, reinicia n8n y comprueba que ningún pedido se pierde.
+"""Flow 03: stops the destination, restarts n8n and checks that no order is lost.
 
-El "destino" es un servidor local que este script enciende y apaga. Se compara con lo que
-el destino recibió, no con lo que n8n dice.
+The "destination" is a local server that this script starts and stops. Results are compared
+with what the destination received, not with what n8n says.
 """
 import json
 import subprocess

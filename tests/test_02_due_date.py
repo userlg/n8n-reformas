@@ -1,4 +1,4 @@
-"""Flujo 02: comprueba que se extrae la fecha de vencimiento."""
+"""Flow 02: checks that the due date is extracted."""
 import sys
 import uuid
 

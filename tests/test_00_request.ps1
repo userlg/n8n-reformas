@@ -1,4 +1,4 @@
-# Prueba el flujo 00 contra http://127.0.0.1:5678 (datos ficticios)
+# Tests flow 00 against http://127.0.0.1:5678 (fictitious data)
 $url = 'http://127.0.0.1:5678/webhook/request'
 $base = [guid]::NewGuid().ToString('N').Substring(0,8)
 $cases = @(
