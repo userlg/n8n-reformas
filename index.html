@@ -94,6 +94,7 @@ foreach ($f in $files) {
 <pre><code>$ids = &#x27;errors03alert&#x27;,&#x27;request00basic&#x27;,&#x27;request01gemini&#x27;,&#x27;invoice02gemini&#x27;,&#x27;order03receive&#x27;,&#x27;order03retry&#x27;
 foreach ($id in $ids) { docker exec -u node n8n-reformas n8n publish:workflow --id=$id }
 docker restart n8n-reformas</code></pre>
+<p>Con n8n en marcha, la línea de comandos puede responder <code>SQLITE_BUSY</code> al importar o publicar. Repite ese comando.</p>
 <h3>5. Comprobar</h3>
 <pre><code>pwsh tests/test_00_request.ps1
 pwsh tests/test_01_request_gemini.ps1
