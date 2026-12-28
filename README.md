@@ -75,6 +75,67 @@ Límites: el destino es simulado. Si el destino recibe el pedido pero la respues
 
 Los flujos 01 y 02 guardan datos en la memoria del flujo, que no es una cola duradera; la tabla se usa solo en el 03.
 
+## Capturas
+
+<details>
+<summary>Flujo 01 - Solicitud</summary>
+
+**Editor**
+
+![Editor](evidence/02-flow01-editor.jpg)
+
+**Ejecución completa**
+
+![Ejecución completa](evidence/03-flow01-full-run.jpg)
+
+**Mensaje repetido: no se procesa**
+
+![Mensaje repetido: no se procesa](evidence/04-flow01-duplicate.jpg)
+
+**Avisos a ventas en Telegram**
+
+![Avisos a ventas en Telegram](evidence/01-telegram-alerts.png)
+
+</details>
+
+<details>
+<summary>Flujo 02 - Factura PDF</summary>
+
+**Editor**
+
+![Editor](evidence/05-flow02-editor.jpg)
+
+**Archivo rechazado por no ser PDF**
+
+![Archivo rechazado por no ser PDF](evidence/07-flow02-rejection.jpg)
+
+**Total incorrecto detectado**
+
+![Total incorrecto detectado](evidence/08-flow02-error-detected.jpg)
+
+</details>
+
+<details>
+<summary>Flujo 03 - Fallos</summary>
+
+**03a: recibir y enviar**
+
+![03a: recibir y enviar](evidence/10-flow03a-editor.jpg)
+
+**03b: reintentos**
+
+![03b: reintentos](evidence/11-flow03b-editor.jpg)
+
+**Tabla de pedidos**
+
+![Tabla de pedidos](evidence/12-flow03-shipments-table.jpg)
+
+**03c: aviso de error ejecutado**
+
+![03c: aviso de error ejecutado](evidence/13-flow03c-alert.jpg)
+
+</details>
+
 ## Evidencias
 
 Capturas y salida de pruebas en `evidence/`, con datos ficticios.
