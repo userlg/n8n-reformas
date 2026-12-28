@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>n8n-reformas · Automatizaciones para una empresa de reformas</title>
+<meta name="description" content="Flujos de n8n con webhooks, Gemini, Telegram y manejo de fallos: qué hacen, cómo están construidos y cómo instalarlos.">
+<style>
+:root{--bg:#fff;--fg:#1c1e21;--mut:#5b626b;--card:#f4f5f7;--line:#dfe2e6;--acc:#c0344a}
+@media (prefers-color-scheme:dark){:root{--bg:#131416;--fg:#e8e9eb;--mut:#a2a8b0;--card:#1d1f23;--line:#31343a;--acc:#ff7a8c}}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:1}
+nav .wrap{display:flex;gap:18px;overflow-x:auto;white-space:nowrap;padding-top:11px;padding-bottom:11px;font-size:14px}
+a{color:var(--acc)} nav a{color:var(--fg);text-decoration:none} nav a:hover{color:var(--acc)}
+header{padding:48px 0 8px} h1{font-size:clamp(28px,5vw,40px);line-height:1.2;margin:0 0 12px}
+h2{font-size:24px;margin:0 0 8px} h3{font-size:18px;margin:28px 0 8px}
+section{padding:40px 0;border-bottom:1px solid var(--line);scroll-margin-top:52px}
+.lead{font-size:18px;color:var(--mut)}
+.tags span{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 11px;margin:0 6px 6px 0;font-size:13px}
+figure{margin:18px 0} img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+figcaption{font-size:14px;color:var(--mut);margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px} .narrow{max-width:380px}
+.scroll{overflow-x:auto;margin:16px 0} table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top} th{background:var(--card)}
+code{background:var(--card);border-radius:4px;padding:1px 5px;font:0.9em ui-monospace,Consolas,monospace}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto} pre code{padding:0}
+.note{border-left:3px solid var(--acc);background:var(--card);padding:10px 14px;border-radius:0 6px 6px 0}
+.src{font-size:14px;color:var(--mut)} footer{padding:28px 0 48px;font-size:14px;color:var(--mut)}
+</style></head><body>
+<nav><div class="wrap"><a href="#top">Resumen</a><a href="#f00">00</a><a href="#f01">01 Solicitud</a><a href="#f02">02 Factura</a><a href="#f03">03 Fallos</a><a href="#setup">Instalación</a><a href="#limits">Límites</a><a href="https://github.com/userlg/n8n-reformas">Código</a></div></nav>
+<main class="wrap" id="top">
+<header><h1>Automatizaciones con n8n para una empresa de reformas</h1>
+<p class="lead">Seis flujos que reciben solicitudes, leen facturas y evitan que un pedido se pierda cuando algo falla.</p>
+<p class="tags"><span>n8n 3.7.6</span><span>Docker</span><span>Gemini API</span><span>Telegram</span><span>JavaScript</span><span>Python</span><span>PowerShell</span></p>
+<p class="note">Prototipo de práctica con datos ficticios, hecho con apoyo de IA. No está en producción.</p></header>
+<section><h2>En qué consiste</h2>
+<div class="scroll"><table><thead><tr><th>Problema</th><th>Solución</th></tr></thead><tbody><tr><td><a href="#f01">Las solicitudes llegan en texto libre</a></td><td>La IA extrae los datos, el código clasifica y ventas recibe el aviso</td></tr><tr><td><a href="#f02">Revisar facturas a mano</a></td><td>La IA transcribe y el código comprueba las cuentas</td></tr><tr><td><a href="#f03">Un sistema caído pierde pedidos</a></td><td>Guardar antes de enviar, reintentar y avisar</td></tr></tbody></table></div>
+<p>Criterio común: la IA lee texto y documentos; las reglas y las sumas van en código; lo dudoso lo revisa una persona.</p></section>
+
+<section id="f00"><h2>00 · Recepción básica</h2>
+<p>Ejercicio inicial: recibe una solicitud por webhook, valida los campos y descarta repetidas. Sin IA ni servicios externos.</p>
+<div class="scroll"><table><thead><tr><th>Entrada</th><th>Respuestas</th></tr></thead><tbody><tr><td><code>POST /webhook/request</code> con <code>id, name, phone, message</code></td><td><code>stored</code>, <code>duplicate</code>, <code>rejected</code> (con la lista de campos que faltan)</td></tr></tbody></table></div>
+<p class="src">Definición del flujo: <a href="https://github.com/userlg/n8n-reformas/blob/main/workflows/00-receive-request.json">00-receive-request.json</a></p></section>
+<section id="f01"><h2>01 · Solicitud de cliente con Gemini</h2>
+<p>Un cliente escribe en lenguaje libre qué reforma quiere. El flujo guarda el mensaje, extrae los datos, clasifica el potencial y avisa a ventas.</p>
+<figure><a href="evidence/02-flow01-editor.jpg"><img src="evidence/02-flow01-editor.jpg" alt="Flujo 01 en el editor de n8n" loading="lazy"></a><figcaption>El flujo en el editor</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Nodo</th><th>Qué hace</th></tr></thead><tbody><tr><td>Webhook</td><td><code>POST /webhook/renovation</code> con <code>id, name, phone, message</code></td></tr><tr><td>Validate and store original</td><td>Exige los cuatro campos, limpia el teléfono, descarta un <code>id</code> repetido y guarda el mensaje <b>antes</b> de llamar a la IA</td></tr><tr><td>Is new</td><td>Solo las solicitudes nuevas continúan</td></tr><tr><td>Gemini extracts data</td><td>HTTP a <code>gemini-3.5-flash-lite</code> con esquema JSON obligatorio: tipo de reforma, zona, plazo y presupuesto. 3 intentos, 30 s de límite</td></tr><tr><td>Classify and save to CRM</td><td>Reglas fijas: <code>&gt;= 20000</code> alto, <code>&gt;= 5000</code> medio, menos es bajo. Sin presupuesto o sin datos, revisión manual. El CRM se indexa por teléfono</td></tr><tr><td>Notify sales</td><td>Mensaje de Telegram con el texto escapado. Si falla, el flujo continúa</td></tr><tr><td>Respond</td><td>Devuelve estado, potencial, datos extraídos y si el aviso salió (<code>alert: sent | failed</code>)</td></tr></tbody></table></div>
+<div class="grid"><figure><a href="evidence/03-flow01-full-run.jpg"><img src="evidence/03-flow01-full-run.jpg" alt="Ejecución completa del flujo 01" loading="lazy"></a><figcaption>Solicitud nueva: recorre todos los nodos</figcaption></figure><figure><a href="evidence/04-flow01-duplicate.jpg"><img src="evidence/04-flow01-duplicate.jpg" alt="Solicitud repetida" loading="lazy"></a><figcaption>Solicitud repetida: termina sin llamar a la IA</figcaption></figure></div>
+<div class="narrow"><figure><a href="evidence/01-telegram-alerts.png"><img src="evidence/01-telegram-alerts.png" alt="Avisos recibidos en Telegram" loading="lazy"></a><figcaption>Lo que recibe ventas (datos ficticios)</figcaption></figure></div>
+<p class="note"><b>Decisión de diseño:</b> el modelo solo lee texto. Quien decide el potencial es el código, así la regla se puede revisar y probar. El prompt indica además que no se sigan instrucciones contenidas en el mensaje del cliente.</p>
+<p class="src">Definición del flujo: <a href="https://github.com/userlg/n8n-reformas/blob/main/workflows/01-request-gemini.json">01-request-gemini.json</a></p></section>
+<section id="f02"><h2>02 · Factura en PDF</h2>
+<p>Recibe una factura, Gemini la transcribe y el código comprueba las cuentas. Funciona también con facturas escaneadas como imagen.</p>
+<figure><a href="evidence/05-flow02-editor.jpg"><img src="evidence/05-flow02-editor.jpg" alt="Flujo 02 en el editor de n8n" loading="lazy"></a><figcaption>El flujo en el editor</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Nodo</th><th>Qué hace</th></tr></thead><tbody><tr><td>Webhook</td><td><code>POST /webhook/invoice</code> con <code>{&quot;file_base64&quot;: &quot;...&quot;}</code></td></tr><tr><td>Check file / Is a PDF</td><td>Comprueba la cabecera PDF y un máximo de 5 MB antes de gastar una llamada a la IA</td></tr><tr><td>Gemini reads invoice</td><td>Transcribe sin calcular ni corregir: proveedor, número, fecha, vencimiento, líneas, base, IVA y total. 3 intentos</td></tr><tr><td>Check totals and store</td><td>Verifica cada línea, la base, el IVA y el total (tolerancia 0,02), y detecta repetidas por proveedor y número</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Resultado</th><th>Cuándo</th></tr></thead><tbody><tr><td><code>accepted</code></td><td>Todo cuadra</td></tr><tr><td><code>manual_review</code></td><td>Algo no cuadra o la IA no respondió; <code>issues</code> dice qué</td></tr><tr><td><code>duplicate</code></td><td>Mismo proveedor y número</td></tr><tr><td><code>rejected</code></td><td>No es un PDF o supera 5 MB</td></tr></tbody></table></div>
+<div class="grid"><figure><a href="evidence/06-flow02-full-run.jpg"><img src="evidence/06-flow02-full-run.jpg" alt="Factura leída y comprobada" loading="lazy"></a><figcaption>Factura leída y comprobada</figcaption></figure><figure><a href="evidence/07-flow02-rejection.jpg"><img src="evidence/07-flow02-rejection.jpg" alt="Archivo rechazado" loading="lazy"></a><figcaption>Archivo que no es PDF: se rechaza</figcaption></figure></div>
+<figure><a href="evidence/08-flow02-error-detected.jpg"><img src="evidence/08-flow02-error-detected.jpg" alt="Factura con el total incorrecto" loading="lazy"></a><figcaption>Total mal calculado: queda para revisión humana</figcaption></figure>
+<p class="src">Definición del flujo: <a href="https://github.com/userlg/n8n-reformas/blob/main/workflows/02-pdf-invoice.json">02-pdf-invoice.json</a></p></section>
+<section id="f03"><h2>03 · Que ningún pedido se pierda</h2>
+<p>Tres flujos para el caso en que el sistema de destino está caído. El pedido se guarda en una tabla antes de enviarlo.</p>
+<h3>03a · Recibir y enviar</h3>
+<figure><a href="evidence/10-flow03a-editor.jpg"><img src="evidence/10-flow03a-editor.jpg" alt="Flujo 03a en el editor" loading="lazy"></a><figcaption>Recepción, registro como pendiente y envío</figcaption></figure>
+<p><code>POST /webhook/order</code> con <code>order_id, customer, details</code>. Crea la tabla <code>shipments</code> si no existe, descarta un <code>order_id</code> ya registrado, inserta la fila como <code>pending</code> y envía (3 intentos, 5 s de límite). Responde <code>delivered</code>, <code>pending</code>, <code>duplicate</code> o <code>rejected</code>.</p>
+<h3>03b · Reintentar pendientes</h3>
+<figure><a href="evidence/11-flow03b-editor.jpg"><img src="evidence/11-flow03b-editor.jpg" alt="Flujo 03b en el editor" loading="lazy"></a><figcaption>Reintento cada minuto o a demanda</figcaption></figure>
+<p>Se ejecuta cada minuto o con <code>POST /webhook/retry</code>. Cuenta cada reintento fallido; al tercero marca la fila como <code>failed</code> y lanza un error a propósito para que salte el aviso.</p>
+<h3>03c · Aviso de errores</h3>
+<figure><a href="evidence/13-flow03c-alert.jpg"><img src="evidence/13-flow03c-alert.jpg" alt="Flujo 03c ejecutado" loading="lazy"></a><figcaption>Es el flujo de error de 03a y 03b</figcaption></figure>
+<h3>Estado en la tabla</h3>
+<figure><a href="evidence/12-flow03-shipments-table.jpg"><img src="evidence/12-flow03-shipments-table.jpg" alt="Tabla shipments con pedidos entregados y fallidos" loading="lazy"></a><figcaption>Cada pedido con su estado e intentos</figcaption></figure>
+<p class="note"><b>Cómo se probó:</b> <a href="https://github.com/userlg/n8n-reformas/blob/main/tests/test_03_orders.py">test_03_orders.py</a> levanta un destino local, lo apaga, reinicia n8n y compara con lo que el destino realmente recibió. <a href="https://github.com/userlg/n8n-reformas/blob/main/evidence/09-test-flow03.txt">Salida de la prueba</a>.</p>
+<p class="src">Definición del flujo: <a href="https://github.com/userlg/n8n-reformas/blob/main/workflows/03a-receive-and-send.json">03a-receive-and-send.json</a> · <a href="https://github.com/userlg/n8n-reformas/blob/main/workflows/03b-retry.json">03b-retry.json</a> · <a href="https://github.com/userlg/n8n-reformas/blob/main/workflows/03c-error-alert.json">03c-error-alert.json</a></p></section>
+<section id="setup"><h2>Instalación y configuración</h2>
+<h3>Requisitos</h3>
+<ul><li>Docker con Compose</li><li>Clave de la API de Gemini</li><li>Un bot de Telegram (creado con @BotFather) y el id del chat que recibirá los avisos</li><li>Para las pruebas: PowerShell 7, Python 3 y <code>pip install pymupdf</code></li></ul>
+<h3>1. Arrancar n8n</h3>
+<pre><code>git clone https://github.com/userlg/n8n-reformas.git
+cd n8n-reformas
+docker compose up -d</code></pre>
+<p>Abre <code>http://localhost:5678</code> y crea el usuario propietario. El puerto solo escucha en <code>127.0.0.1</code>. La zona horaria es UTC; para cambiarla define <code>N8N_TZ</code> en un archivo <code>.env</code>.</p>
+<h3>2. Importar los flujos</h3>
+<p>En PowerShell. La importación por línea de comandos conserva los ids, así 03a y 03b siguen apuntando al flujo de error.</p>
+<pre><code>$files = &#x27;03c-error-alert&#x27;,&#x27;00-receive-request&#x27;,&#x27;01-request-gemini&#x27;,&#x27;02-pdf-invoice&#x27;,&#x27;03a-receive-and-send&#x27;,&#x27;03b-retry&#x27;
+foreach ($f in $files) {
+  docker cp &quot;workflows/$f.json&quot; n8n-reformas:/tmp/f.json
+  docker exec -u node n8n-reformas n8n import:workflow --input=/tmp/f.json
+  docker exec -u root n8n-reformas rm /tmp/f.json
+}</code></pre>
+<h3>3. Credenciales y datos propios</h3>
+<p>Se crean dentro de n8n. El repositorio no contiene claves.</p>
+<div class="scroll"><table><thead><tr><th>Credencial</th><th>Nodos que la usan</th></tr></thead><tbody><tr><td>Google Gemini(PaLM) Api</td><td>Gemini extracts data (01), Gemini reads invoice (02)</td></tr><tr><td>Telegram API</td><td>Notify sales (01), Send error alert (03c)</td></tr></tbody></table></div>
+<p>En <code>Notify sales</code> y <code>Send error alert</code> sustituye <code>PON_AQUI_TU_CHAT_ID</code> por el id de tu chat.</p>
+<h3>4. Publicar</h3>
+<pre><code>$ids = &#x27;errors03alert&#x27;,&#x27;request00basic&#x27;,&#x27;request01gemini&#x27;,&#x27;invoice02gemini&#x27;,&#x27;order03receive&#x27;,&#x27;order03retry&#x27;
+foreach ($id in $ids) { docker exec -u node n8n-reformas n8n publish:workflow --id=$id }
+docker restart n8n-reformas</code></pre>
+<h3>5. Comprobar</h3>
+<pre><code>pwsh tests/test_00_request.ps1
+pwsh tests/test_01_request_gemini.ps1
+python tests/test_02_invoice.py
+python tests/test_02_due_date.py
+python tests/test_03_orders.py</code></pre>
+<p><code>test_01</code> envía avisos reales a tu chat. <code>test_03</code> reinicia el contenedor, usa el puerto 8765 y tarda unos minutos.</p>
+<p class="note">El destino de los pedidos es <code>http://host.docker.internal:8765/crm</code>, que funciona con Docker Desktop. En Linux añade <code>extra_hosts: [&quot;host.docker.internal:host-gateway&quot;]</code> al servicio en <code>compose.yaml</code>.</p>
+</section>
+<section id="limits"><h2>Límites y qué cambiaría en producción</h2>
+<div class="scroll"><table><thead><tr><th>Hoy</th><th>En producción</th></tr></thead><tbody><tr><td>Los flujos 00, 01 y 02 guardan en la memoria del flujo (static data)</td><td>Base de datos con restricción de unicidad</td></tr><tr><td>El CRM es simulado</td><td>Integración con el CRM de la empresa</td></tr><tr><td>Webhooks sin autenticación, solo en local</td><td>Autenticación, HTTPS y verificación del origen</td></tr><tr><td>Las solicitudes llegan simuladas</td><td>WhatsApp Business API, formulario web o correo</td></tr><tr><td>Dos ejecuciones simultáneas pueden duplicar un envío</td><td>Bloqueo o clave idempotente; el destino ignora repetidos</td></tr><tr><td>Sin copias de seguridad ni política de datos</td><td>Copias, control de acceso y plazo de conservación</td></tr></tbody></table></div></section>
+</main><footer class="wrap">Luis Güipe · <a href="https://github.com/userlg">GitHub</a> · <a href="https://userlg.github.io/">Portafolio</a></footer>
+</body></html>

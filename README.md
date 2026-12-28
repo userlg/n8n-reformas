@@ -2,6 +2,8 @@
 
 Automatizaciones en n8n pensadas para una empresa de reformas. **Prototipo de práctica, con datos ficticios, hecho con apoyo de IA.**
 
+**Página del proyecto, con capturas y configuración:** https://userlg.github.io/n8n-reformas/
+
 | Flujo | Qué resuelve |
 |---|---|
 | 01 - Solicitud | Gemini extrae los datos del mensaje de un cliente, reglas en código deciden el potencial y ventas recibe un aviso por Telegram |
