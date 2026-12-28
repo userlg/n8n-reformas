@@ -55,7 +55,7 @@ Pendiente: hoja de cálculo como CRM. Ahora el CRM vive en la memoria del flujo.
 
 `POST /webhook/factura` con `{"archivo_base64": "..."}`. Gemini transcribe la factura y el código comprueba líneas, base, IVA y total. Resultados: `aceptada`, `revision_manual` (con la lista de problemas), `duplicada` (mismo proveedor y número) o `rechazada` (no es un PDF o supera 5 MB). Tras importar el flujo hay que asignar la credencial de Gemini.
 
-Prueba (requiere `pip install pymupdf`): `python pruebas/probar-02.py`, 6 casos con facturas ficticias, incluidas una escaneada y dos con errores.
+Prueba (requiere `pip install pymupdf`): `python pruebas/probar-02.py`, 6 casos con facturas ficticias, incluidas una escaneada y dos con errores. `python pruebas/probar-vencimiento.py` comprueba que se extrae la fecha de vencimiento.
 
 Límites: datos ficticios de formato sencillo; las facturas aceptadas se guardan en la memoria del flujo.
 
