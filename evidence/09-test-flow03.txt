@@ -1,0 +1,11 @@
+OK   destination up: delivered {'status': 'delivered', 'order_id': 'A-18a078'}
+OK   destination down: stays pending {'status': 'pending', 'order_id': 'B-18a078'}
+OK   destination down: stays pending {'status': 'pending', 'order_id': 'C-18a078'}
+OK   n8n restarted 
+OK   destination back: B and C delivered {'A-18a078': 1, 'B-18a078': 1, 'C-18a078': 1}
+OK   repeated: not sent again {'status': 'duplicate', 'current_status': 'delivered', 'order_id': 'B-18a078'}
+OK   failing destination: pending {'status': 'pending', 'order_id': 'fail-18a078'}
+OK   after 3 retries: failed 
+OK   error alert ran once 2 -> 3
+OK   without order_id: rejected {'status': 'rejected', 'reason': 'Missing order_id or customer'}
+failures: 0

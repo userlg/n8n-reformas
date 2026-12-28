@@ -1,0 +1,52 @@
+{
+  "id": "request00basic",
+  "name": "00 - Receive request",
+  "nodes": [
+    {
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "renovation-request",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "request",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "guardar",
+      "name": "Validate and store",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body ?? {};\nconst text = (v) => (typeof v === 'string' ? v.trim() : '');\nconst request = { id: text(b.id), name: text(b.name), phone: text(b.phone), message: text(b.message) };\n\nconst missing = Object.keys(request).filter((k) => !request[k]);\nif (missing.length) return [{ json: { status: 'rejected', missing } }];\n\nconst memory = $getWorkflowStaticData('global');\nmemory.requests ??= {};\nif (memory.requests[request.id]) return [{ json: { status: 'duplicate', id: request.id } }];\n\nmemory.requests[request.id] = { ...request, received: new Date().toISOString() };\nreturn [{ json: { status: 'stored', id: request.id, total: Object.keys(memory.requests).length } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate and store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

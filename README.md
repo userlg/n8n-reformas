@@ -8,11 +8,13 @@ Automatizaciones en n8n pensadas para una empresa de reformas. **Prototipo de pr
 | 02 - Factura PDF | Gemini transcribe la factura y el código comprueba líneas, base, IVA y total |
 | 03 - Fallos | El pedido se guarda antes de enviarse, se reintenta y avisa si no llega |
 
-![Flujo 01 en el editor de n8n](evidencias/14-flujo01-resumen.png)
+![Flujo 01 en el editor de n8n](evidence/14-flow01-overview.png)
 
-![Flujo 02 con una ejecución completada](evidencias/06-flujo02-ejecucion-completa.jpg)
+![Flujo 02 con una ejecución completada](evidence/06-flow02-full-run.jpg)
 
 Stack: n8n 3.7.6 en Docker, API de Gemini, Telegram, Python y PowerShell para las pruebas.
+
+El código, las rutas y los nombres de flujos y nodos están en inglés; los prompts, los mensajes a ventas y esta documentación, en español.
 
 ## Arrancar
 
@@ -22,52 +24,52 @@ Abre http://localhost:5678 (solo accesible desde este equipo). La zona horaria e
 
 Importar y publicar un flujo:
 
-    docker cp flujos/00-recibir-solicitud.json n8n-reformas:/tmp/f.json
+    docker cp workflows/00-receive-request.json n8n-reformas:/tmp/f.json
     docker exec -u node n8n-reformas n8n import:workflow --input=/tmp/f.json
-    docker exec -u node n8n-reformas n8n publish:workflow --id=solicitud00basica
+    docker exec -u node n8n-reformas n8n publish:workflow --id=request00basic
     docker restart n8n-reformas
 
-## 00 - Recibir solicitud
+## 00 - Receive request
 
-`POST /webhook/solicitud` con `id`, `nombre`, `telefono` y `mensaje`.
+`POST /webhook/request` con `id`, `name`, `phone` y `message`.
 
-- Si falta un campo: `rechazada`.
-- Si el `id` ya existe: `duplicada`.
-- Si no: `guardada`.
+- Si falta un campo: `rejected`.
+- Si el `id` ya existe: `duplicate`.
+- Si no: `stored`.
 
-Probar: `pwsh pruebas/probar-00.ps1`
+Probar: `pwsh tests/test_00_request.ps1`
 
 Límite: guarda en la memoria interna del flujo (static data). Sirve para practicar; el flujo 01 usará una hoja de cálculo como CRM.
 
-## 01 - Solicitud con Gemini
+## 01 - Request with Gemini
 
-`POST /webhook/reforma`. Guarda el mensaje, descarta repetidos, Gemini extrae tipo, zona, plazo y presupuesto, y reglas fijas deciden el potencial (>= 20000 alto, >= 5000 medio, menos bajo). El CRM se busca por teléfono. Si la IA falla o faltan datos: `revision_manual`.
+`POST /webhook/renovation`. Guarda el mensaje, descarta repetidos, Gemini extrae tipo, zona, plazo y presupuesto, y reglas fijas deciden el potencial (>= 20000 `high`, >= 5000 `medium`, menos `low`). El CRM se busca por teléfono. Si la IA falla o faltan datos: `manual_review`.
 
 Requiere una credencial "Google Gemini(PaLM) Api" creada dentro de n8n (la clave no está en este repo).
 
-Probar: `pwsh pruebas/probar-01.ps1`
+Probar: `pwsh tests/test_01_request_gemini.ps1`
 
-Aviso a ventas por Telegram: requiere una credencial "Telegram API" creada en n8n y poner el chat id en el nodo `Avisar a ventas`. La respuesta incluye `aviso: enviado` o `fallido`; si Telegram falla, la solicitud queda registrada igual.
+Aviso a ventas por Telegram: requiere una credencial "Telegram API" creada en n8n y poner el chat id en el nodo `Notify sales`. La respuesta incluye `alert: sent` o `failed`; si Telegram falla, la solicitud queda registrada igual.
 
 Pendiente: hoja de cálculo como CRM. Ahora el CRM vive en la memoria del flujo.
 
-## Flujo 02: factura PDF con Gemini
+## 02 - PDF invoice with Gemini
 
-`POST /webhook/factura` con `{"archivo_base64": "..."}`. Gemini transcribe la factura y el código comprueba líneas, base, IVA y total. Resultados: `aceptada`, `revision_manual` (con la lista de problemas), `duplicada` (mismo proveedor y número) o `rechazada` (no es un PDF o supera 5 MB). Tras importar el flujo hay que asignar la credencial de Gemini.
+`POST /webhook/invoice` con `{"file_base64": "..."}`. Gemini transcribe la factura y el código comprueba líneas, base, IVA y total. Resultados: `accepted`, `manual_review` (con la lista `issues`), `duplicate` (mismo proveedor y número, sin contar el texto entre paréntesis) o `rejected` (no es un PDF o supera 5 MB). Tras importar el flujo hay que asignar la credencial de Gemini.
 
-Prueba (requiere `pip install pymupdf`): `python pruebas/probar-02.py`, 6 casos con facturas ficticias, incluidas una escaneada y dos con errores. `python pruebas/probar-vencimiento.py` comprueba que se extrae la fecha de vencimiento.
+Prueba (requiere `pip install pymupdf`): `python tests/test_02_invoice.py`, 6 casos con facturas ficticias, incluidas una escaneada y dos con errores. `python tests/test_02_due_date.py` comprueba que se extrae la fecha de vencimiento.
 
 Límites: datos ficticios de formato sencillo; las facturas aceptadas se guardan en la memoria del flujo.
 
-## Flujo 03: que nada se pierda cuando algo falla
+## 03 - Que nada se pierda cuando algo falla
 
 Tres flujos:
 
-- `03a` recibe `POST /webhook/pedido` (`pedido_id`, `cliente`, `detalle`), guarda la fila como `pendiente` en la tabla `envios` **antes** de enviar y la marca `entregada` si el destino responde. Un `pedido_id` repetido no se reenvía.
-- `03b` reintenta las pendientes cada minuto (o con `POST /webhook/reintentar`). Tras 3 reintentos fallidos marca `fallida` y hace fallar la ejecución.
+- `03a` recibe `POST /webhook/order` (`order_id`, `customer`, `details`), guarda la fila como `pending` en la tabla `shipments` **antes** de enviar y la marca `delivered` si el destino responde. Un `order_id` repetido no se reenvía.
+- `03b` reintenta las pendientes cada minuto (o con `POST /webhook/retry`). Tras 3 reintentos fallidos marca `failed` y hace fallar la ejecución.
 - `03c` es el flujo de error de los otros dos: avisa por Telegram.
 
-Prueba: `python pruebas/probar-03.py`. Levanta un destino local en el puerto 8765, lo apaga, **reinicia el contenedor de n8n** y compara con lo que el destino recibió. Salida en `evidencias/09-prueba-flujo03.txt`.
+Prueba: `python tests/test_03_orders.py`. Levanta un destino local en el puerto 8765, lo apaga, **reinicia el contenedor de n8n** y compara con lo que el destino recibió. Salida en `evidence/09-test-flow03.txt`.
 
 Límites: el destino es simulado. Si el destino recibe el pedido pero la respuesta se pierde, se reenvía, así que debe ignorar ids repetidos. Dos reintentos simultáneos pueden enviar un pedido dos veces.
 
@@ -75,4 +77,4 @@ Los flujos 01 y 02 guardan datos en la memoria del flujo, que no es una cola dur
 
 ## Evidencias
 
-Capturas y salida de pruebas en `evidencias/`, con datos ficticios.
+Capturas y salida de pruebas en `evidence/`, con datos ficticios.

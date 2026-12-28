@@ -1,0 +1,280 @@
+{
+  "id": "order03retry",
+  "name": "03b - Retry pending orders",
+  "nodes": [
+    {
+      "id": "sc",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "wr",
+      "name": "Retry now",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "retry",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "order-retry"
+    },
+    {
+      "id": "pe",
+      "name": "Pending orders",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "shipments"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "condition": "eq",
+              "keyValue": "pending"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "returnAll": true
+      }
+    },
+    {
+      "id": "rv",
+      "name": "Resend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/crm",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ order_id: $json.order_id, customer: $json.customer, details: $json.details }) }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "m2",
+      "name": "Mark delivered",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        -140
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "shipments"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_id",
+              "condition": "eq",
+              "keyValue": "={{ $('Pending orders').item.json.order_id }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "delivered"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ci",
+      "name": "Count attempt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const order = $('Pending orders').item.json;\nconst attempts = order.attempts + 1;\nreturn { json: { order_id: order.order_id, attempts, status: attempts >= 3 ? 'failed' : 'pending' } };",
+        "mode": "runOnceForEachItem"
+      }
+    },
+    {
+      "id": "ai",
+      "name": "Save attempt",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        140
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "shipments"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "order_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.order_id }}"
+            }
+          ]
+        },
+        "matchType": "allConditions",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "attempts": "={{ $json.attempts }}"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ag",
+      "name": "Exhausted",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const failed = $('Count attempt').all().filter((i) => i.json.status === 'failed').map((i) => i.json.order_id);\nif (failed.length) throw new Error('Pedidos sin entregar tras 3 reintentos: ' + failed.join(', '));\nreturn [];"
+      }
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Pending orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry now": {
+      "main": [
+        [
+          {
+            "node": "Pending orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pending orders": {
+      "main": [
+        [
+          {
+            "node": "Resend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resend": {
+      "main": [
+        [
+          {
+            "node": "Mark delivered",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Count attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count attempt": {
+      "main": [
+        [
+          {
+            "node": "Save attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save attempt": {
+      "main": [
+        [
+          {
+            "node": "Exhausted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "errors03alert"
+  }
+}
